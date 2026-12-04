@@ -1,0 +1,22 @@
+[package]
+name = "stochastic-scheduler"
+version = "0.1.0"
+edition = "2021"
+description = "Durable asynchronous job scheduling with bounded random delays and encrypted SQLite storage"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/DeadKennedyx/stochastic-scheduler"
+readme = "README.md"
+keywords = ["scheduler", "sqlite", "async", "jobs"]
+categories = ["asynchronous", "database"]
+
+[dependencies]
+getrandom = "0.4"
+rusqlite = { version = "0.43", features = ["bundled-sqlcipher"] }
+serde = "1"
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
+zeroize = "1"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["test-util"] }
