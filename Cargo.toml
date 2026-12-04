@@ -1,6 +1,6 @@
 [package]
 name = "stochastic-scheduler"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Durable asynchronous job scheduling with bounded random delays and encrypted SQLite storage"
 license = "MIT OR Apache-2.0"
@@ -16,6 +16,13 @@ serde = "1"
 serde_json = "1"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 zeroize = "1"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows-permissions = "0.2.4"
 
 [dev-dependencies]
 tempfile = "3"

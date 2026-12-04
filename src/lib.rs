@@ -14,7 +14,10 @@ pub mod storage;
 
 pub use clock::{Clock, SystemClock, Timestamp};
 pub use error::{Error, Result};
-pub use job::{Claim, Execution, JobId, JobStatus, NewJob, Outcome, Settlement, Token};
+pub use job::{
+    Claim, Execution, JobId, JobPolicy, JobStatus, NewJob, Outcome, OverduePolicy, Settlement,
+    Token,
+};
 pub use retry::{Jitter, RandomDelay, RetryPolicy};
 pub use scheduler::Scheduler;
 pub use state::State;

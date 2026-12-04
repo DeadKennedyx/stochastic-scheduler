@@ -18,3 +18,18 @@ jobs:
       - run: cargo doc --locked --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Configure native OpenSSL
+        shell: pwsh
+        run: |
+          vcpkg install openssl:x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $prefix = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed\x64-windows'
+          "OPENSSL_DIR=$prefix" >> $env:GITHUB_ENV
+          "$prefix\bin" >> $env:GITHUB_PATH
+      - run: cargo test --locked --all-features

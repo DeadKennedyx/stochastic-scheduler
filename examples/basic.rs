@@ -10,7 +10,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Ephemeral queue for this example. Persistent files require a key kept across restarts.
     let mut key = Zeroizing::new([0u8; 32]);
     getrandom::fill(&mut *key).map_err(|_| stochastic_scheduler::Error::Entropy)?;
-    let scheduler = Scheduler::new(Arc::new(SqliteStore::open(":memory:", &key)?));
+    let store = SqliteStore::open(":memory:", &key)?;
+    // A service obtains this stable, opaque owner ID from its authenticated session.
+    let example_owner = [7u8; 16];
+    let scheduler = Scheduler::new(Arc::new(store.for_owner(example_owner)));
     let id = scheduler
         .schedule(
             SystemClock.now(),

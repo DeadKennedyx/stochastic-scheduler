@@ -12,6 +12,8 @@ pub enum Error {
     Entropy,
     /// The backend could not read or commit data (includes a wrong encryption key).
     Storage,
+    /// The queue directory, database, or a SQLite sidecar has unsafe access permissions.
+    Permissions,
     /// The file belongs to an unsupported schema or database.
     Schema,
     /// The identifier does not exist.
@@ -33,6 +35,7 @@ impl fmt::Display for Error {
             Self::TimeRange => "timestamp outside supported range",
             Self::Entropy => "system randomness unavailable",
             Self::Storage => "job storage unavailable",
+            Self::Permissions => "queue requires a private directory and private files",
             Self::Schema => "unsupported scheduler database",
             Self::NotFound => "job not found",
             Self::InvalidTransition => "invalid job transition",

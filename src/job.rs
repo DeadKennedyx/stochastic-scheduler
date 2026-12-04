@@ -1,8 +1,56 @@
-use crate::{RetryPolicy, State, Timestamp};
+use crate::{clock::millis, Result, RetryPolicy, State, Timestamp};
+use std::time::Duration;
 use zeroize::Zeroize;
-/// Stable database-local identifier. Persists across retries and restarts.
+/// Stable job identifier. New SQLite IDs are random. Migrated IDs retain their numeric value.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct JobId(pub i64);
+pub struct JobId(pub i128);
+
+/// What to do when a worker reaches a job after its due time.
+#[derive(Clone, Copy)]
+pub enum OverduePolicy {
+    /// Allow dispatch at any time after the deadline.
+    CatchUp,
+    /// Fail without starting the handler once this grace period has passed.
+    ExpireAfter(Duration),
+}
+
+/// Dispatch and terminal retention settings, persisted at submission.
+#[derive(Clone, Copy)]
+pub struct JobPolicy {
+    pub(crate) grace: Option<i64>,
+    pub(crate) retention: i64,
+}
+impl JobPolicy {
+    /// Configure whole-millisecond durations. Zero retention releases the key immediately.
+    pub fn new(overdue: OverduePolicy, retention: Duration) -> Result<Self> {
+        let grace = match overdue {
+            OverduePolicy::CatchUp => None,
+            OverduePolicy::ExpireAfter(d) => Some(millis(d)?),
+        };
+        Ok(Self {
+            grace,
+            retention: millis(retention)?,
+        })
+    }
+    /// Maximum lateness, or unlimited catch-up.
+    pub fn overdue(self) -> OverduePolicy {
+        self.grace.map_or(OverduePolicy::CatchUp, |ms| {
+            OverduePolicy::ExpireAfter(Duration::from_millis(ms as u64))
+        })
+    }
+    /// Time to keep a terminal row and its submission key.
+    pub fn retention(self) -> Duration {
+        Duration::from_millis(self.retention as u64)
+    }
+}
+impl Default for JobPolicy {
+    fn default() -> Self {
+        Self {
+            grace: Some(300_000),
+            retention: 30 * 86_400_000,
+        }
+    }
+}
 /// Snapshot of a job. Inspect fields explicitly to avoid accidental diagnostic logging.
 #[derive(Clone, Copy)]
 pub struct JobStatus {
@@ -44,6 +92,8 @@ pub struct NewJob {
     pub key: Option<String>,
     /// Durable attempt policy.
     pub retry: RetryPolicy,
+    /// Dispatch grace and terminal retention for this job.
+    pub policy: JobPolicy,
 }
 impl Drop for NewJob {
     fn drop(&mut self) {

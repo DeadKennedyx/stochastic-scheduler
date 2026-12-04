@@ -1,3 +1,4 @@
+mod support;
 use std::{
     sync::{
         atomic::{AtomicI64, Ordering},
@@ -68,7 +69,7 @@ async fn respects_utc_deadlines_and_rescheduling() {
 
 #[tokio::test]
 async fn bounded_random_dates_persist_across_reopen_and_repeated_keys() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = support::private_dir();
     let path = dir.path().join("q.db");
     let clock = Manual::new();
     let key = [42; 32];
@@ -141,7 +142,7 @@ async fn bounded_random_dates_persist_across_reopen_and_repeated_keys() {
 
 #[tokio::test]
 async fn expired_claim_recovers_after_restart_and_fences_old_worker() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = support::private_dir();
     let path = dir.path().join("q.db");
     let clock = Manual::new();
     let (id, stale) = {
@@ -224,7 +225,7 @@ async fn cancellation_fences_a_running_handler_and_is_idempotent() {
 
 #[tokio::test]
 async fn independent_connections_deduplicate_and_execute_concurrently() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = support::private_dir();
     let path = dir.path().join("shared.db");
     let clock = Manual::new();
     let a = scheduler(
@@ -319,9 +320,11 @@ async fn interrupted_handler_can_redeliver_same_effect_key() {
 
 #[test]
 fn storage_open_failure_and_time_overflow_are_typed() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = support::private_dir();
+    let invalid = dir.path().join("directory");
+    std::fs::create_dir(&invalid).unwrap();
     assert!(matches!(
-        SqliteStore::open(dir.path(), &[1; 32]),
+        SqliteStore::open(&invalid, &[1; 32]),
         Err(Error::Storage)
     ));
     assert!(matches!(
@@ -341,6 +344,7 @@ fn legal_lifecycle_edges_are_explicit() {
         for b in [Pending, Running, Completed, Failed, Cancelled] {
             let allowed = [
                 (Pending, Running),
+                (Pending, Failed),
                 (Pending, Cancelled),
                 (Running, Pending),
                 (Running, Completed),

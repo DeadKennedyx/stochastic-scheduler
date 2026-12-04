@@ -1,5 +1,7 @@
 # Native dependency notices
 
+The Windows ACL checks use the MIT-licensed windows-permissions crate. Unix file creation uses tempfile (MIT OR Apache-2.0) and ownership checks use rustix (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT).
+
 The packaged Rust scheduler uses MIT OR Apache-2.0. Its encrypted database backend uses the SQLCipher Community Edition through rusqlite. When distributing binaries, retain the applicable notices in user-accessible materials. See [SQLCipher's distribution guidance](https://www.zetetic.net/sqlcipher/license/).
 
 The locked sqlcipher-src package declares MIT AND BSD-3-Clause AND blessing AND WTFPL for its source bundle. SQLCipher's native license is reproduced below. SQLite's deliverable code is in the public domain. The Windows and Linux backend links a separately maintained crypto library. The tested OpenSSL 3 build uses Apache-2.0. The consuming application supplies the matching runtime library. [SQLite copyright](https://sqlite.org/copyright.html) and [OpenSSL licensing](https://openssl-library.org/source/license/).

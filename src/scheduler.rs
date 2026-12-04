@@ -1,6 +1,6 @@
 use crate::{
-    clock::millis, storage::Storage, Clock, Error, Execution, JobId, JobStatus, NewJob, Outcome,
-    RandomDelay, Result, RetryPolicy, Settlement, SystemClock, Timestamp,
+    clock::millis, storage::Storage, Clock, Error, Execution, JobId, JobPolicy, JobStatus, NewJob,
+    Outcome, RandomDelay, Result, RetryPolicy, Settlement, SystemClock, Timestamp,
 };
 use serde::{de::DeserializeOwned, Serialize};
 use std::{future::Future, sync::Arc, time::Duration};
@@ -13,6 +13,7 @@ pub struct Scheduler {
     clock: Arc<dyn Clock>,
     lease: Duration,
     poll: Duration,
+    policy: JobPolicy,
 }
 impl Scheduler {
     /// Use system UTC time, a 30-second lease and a 250-millisecond idle poll.
@@ -22,6 +23,7 @@ impl Scheduler {
             clock: Arc::new(SystemClock),
             lease: Duration::from_secs(30),
             poll: Duration::from_millis(250),
+            policy: JobPolicy::default(),
         }
     }
     /// Configure a clock, lease (at least 3 ms) and positive whole-millisecond polling interval.
@@ -39,7 +41,14 @@ impl Scheduler {
             clock,
             lease,
             poll,
+            policy: JobPolicy::default(),
         })
+    }
+
+    /// Set the policy for future submissions. Existing jobs keep their stored policy.
+    pub fn with_job_policy(mut self, policy: JobPolicy) -> Self {
+        self.policy = policy;
+        self
     }
 
     async fn db<R: Send + 'static>(
@@ -52,8 +61,7 @@ impl Scheduler {
             .map_err(|_| Error::Runtime)?
     }
 
-    /// Persist a typed payload for the specified UTC instant. Past dates are immediately eligible.
-    /// Reusing a nonempty submission key returns the first job, even after it is terminal.
+    /// Persist a typed payload. A key deduplicates within this scope and its retention window.
     pub async fn schedule<P: Serialize>(
         &self,
         due: Timestamp,
@@ -69,8 +77,9 @@ impl Scheduler {
             due,
             key: key.map(str::to_owned),
             retry,
+            policy: self.policy,
         };
-        self.db(move |store, _| store.insert(job)).await
+        self.db(move |store, clock| store.insert(job, clock)).await
     }
 
     /// Draw a bounded exponential delay relative to now and persist the resulting absolute time.
@@ -87,19 +96,23 @@ impl Scheduler {
     }
     /// Read committed state and attempt count.
     pub async fn status(&self, id: JobId) -> Result<JobStatus> {
-        self.db(move |s, _| s.status(id)).await
+        self.db(move |s, c| s.status(id, c)).await
     }
     /// Cancel pending or running work. Side effects already started cannot be undone.
     pub async fn cancel(&self, id: JobId) -> Result<()> {
-        self.db(move |s, _| s.cancel(id)).await
+        self.db(move |s, c| s.cancel(id, c)).await
     }
     /// Delete a terminal job and its idempotency record after the caller's deduplication window.
     pub async fn forget(&self, id: JobId) -> Result<()> {
-        self.db(move |s, _| s.forget(id)).await
+        self.db(move |s, c| s.forget(id, c)).await
     }
     /// Change the due time of a pending job.
     pub async fn reschedule(&self, id: JobId, due: Timestamp) -> Result<()> {
-        self.db(move |s, _| s.reschedule(id, due)).await
+        self.db(move |s, c| s.reschedule(id, due, c)).await
+    }
+    /// Remove terminal records whose retention has elapsed. Claims and submissions also purge.
+    pub async fn purge_expired(&self) -> Result<usize> {
+        self.db(|s, c| s.purge_expired(c)).await
     }
     /// Claim and execute at most one due job. Returns false when none is ready.
     /// A handler must tolerate repeated delivery. A panic or dropped worker leaves

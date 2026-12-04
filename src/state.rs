@@ -8,7 +8,7 @@ pub enum State {
     Running = 1,
     /// Handler acknowledged successful execution.
     Completed = 2,
-    /// Permanent failure or attempt budget exhausted.
+    /// Permanent failure, exhausted attempt budget, or expired dispatch window.
     Failed = 3,
     /// Cancelled by the caller.
     Cancelled = 4,
@@ -18,11 +18,13 @@ impl State {
     pub const fn permits(self, next: Self) -> bool {
         matches!(
             (self, next),
-            (Self::Pending, Self::Running | Self::Cancelled)
-                | (
-                    Self::Running,
-                    Self::Pending | Self::Completed | Self::Failed | Self::Cancelled
-                )
+            (
+                Self::Pending,
+                Self::Running | Self::Cancelled | Self::Failed
+            ) | (
+                Self::Running,
+                Self::Pending | Self::Completed | Self::Failed | Self::Cancelled
+            )
         )
     }
     pub(crate) fn decode(n: u8) -> crate::Result<Self> {
