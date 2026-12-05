@@ -99,12 +99,6 @@ Use a persistent, opaque 16-byte owner ID selected by the application after auth
 - UTC time comes from the host. Clock corrections, host suspension, downtime, storage contention and worker capacity affect dispatch and lease expiry. All processes sharing a file must agree on UTC. Use reliable local filesystem locking. Job IDs are identifiers and confer no authorization.
 - Encrypted SQLite is a native dependency and serializes writes. The library suits a local queue. A custom backend must independently preserve atomic claiming, fencing, deduplication and its privacy guarantees. Schema version 2 rejects unrelated or unknown databases. Backups must represent a consistent SQLite snapshot.
 
-## Upgrading from 0.1.0
-
-Stop all v0.1 workers, save a consistent encrypted backup, and put the existing database and sidecars in a private directory with the permissions above. The first v0.2 open migrates schema v1 atomically. Existing IDs, payloads, due times, deduplication keys, and active leases remain in the original unscoped queue. The five-minute dispatch grace also applies to migrated jobs. Terminal v1 rows start their 30-day retention window at migration because v1 did not record their completion time. Start an unscoped worker to process remaining v1 jobs.
-
-`JobId.0` is now `i128`. Preserve legacy numeric IDs in existing external idempotency records. Custom `Storage` implementations must implement the clock-aware methods, expiry and purge, and enforce their chosen scope on every operation.
-
 ## Build, test and license
 
 Use stable Rust and a C compiler for bundled SQLCipher. On Linux, install a supported system OpenSSL development package (for example `libssl-dev`) and its runtime library. On Windows MSVC, install the Visual Studio C++ Build Tools and an OpenSSL 3 SDK. Set `OPENSSL_DIR` to its prefix with `include` and `lib/libcrypto.lib`, and put its `bin` directory on PATH for tests and execution. On Apple targets the upstream backend can use CommonCrypto. The host application or operating system owns cryptographic library updates. Build dependencies are fetched during setup. A populated Cargo cache and installed native SDK support offline builds.
